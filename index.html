@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>連分數實驗室 Continued Fractions — 漸近分數、最佳逼近與 Stern–Brocot 樹</title>
+<style>
+:root{--bg:#141019;--card:#201a2e;--ink:#f0eaf8;--mut:#b3a6cc;--acc:#c792ff;--acc2:#ffd166;--line:#3a2f52}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans TC",sans-serif;line-height:1.6}
+header{padding:20px 16px 4px;max-width:980px;margin:auto}h1{margin:0;font-size:1.5rem}.sub{color:var(--mut)}
+main{max-width:980px;margin:auto;padding:12px 16px 32px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+canvas{width:100%;height:auto;background:#100c18;border-radius:10px;display:block}
+label{font-size:.9rem;color:var(--mut)}input,button{background:#100c18;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:1rem}
+button{background:var(--acc);color:#1c1030;border:0;font-weight:700;cursor:pointer}
+button.preset{background:#100c18;color:var(--acc2);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}.note{color:var(--mut);font-size:.9rem}.big{font-size:1.2rem;color:var(--acc2);word-break:break-all}
+footer{max-width:980px;margin:auto;padding:0 16px 28px;color:var(--mut);font-size:.88rem}
+</style>
+</head>
+<body>
+<header>
+<h1>連分數實驗室</h1>
+<p class="sub">Continued Fractions Lab — 把任何數展開成 [a₀; a₁, a₂, …]，看漸近分數如何以最小的分母給出最佳逼近。</p>
+</header>
+<main>
+<section class="card">
+<h2>1. 展開連分數</h2>
+<div class="row">
+<button class="preset" data-preset="pi">π</button>
+<button class="preset" data-preset="e">e</button>
+<button class="preset" data-preset="sqrt2">√2</button>
+<button class="preset" data-preset="phi">φ 黃金比例</button>
+<label>自訂（小數、a/b 或 sqrt(D)）<br><input id="custom" value="355/113" size="16"></label>
+<button id="expand">展開</button>
+</div>
+<p class="big" id="cfDisplay"></p>
+<p class="note" id="cfNote"></p>
+<div class="scroll"><table><thead><tr><th>k</th><th>aₖ</th><th>漸近分數 pₖ/qₖ（BigInt 精確）</th><th>數值</th><th>誤差 |x − pₖ/qₖ|</th></tr></thead>
+<tbody id="convTable"></tbody></table></div>
+<p class="note">有理數的連分數有限且以整數歐幾里得算法精確計算；漸近分數以 BigInt 遞推 pₖ=aₖpₖ₋₁+pₖ₋₂，不受浮點誤差影響。
+無理數以雙精度浮點展開（π、√2、φ）或已知規律生成（e = [2;1,2,1,1,4,1,1,6,…]），
+浮點展開在約 15 位有效數字後不可靠，頁面只顯示前 15 項並在此標示。</p>
+</section>
+
+<section class="card">
+<h2>2. 最佳有理逼近</h2>
+<p>給定分母上限 Q，在所有 q≤Q 的分數中找最接近目標者。候選來自漸近分數與中間分數（semiconvergents）——
+理論保證最佳逼近必在其中。</p>
+<div class="row">
+<label>目標 x<br><input id="baX" value="3.141592653589793" size="20"></label>
+<label>分母上限 Q：<span id="baQv">100</span><br><input id="baQ" type="range" min="1" max="1000" value="100"></label>
+<button id="baGo">尋找</button>
+</div>
+<p class="big" id="baResult"></p>
+<p class="note">例：π 在 Q=100 時最佳是 311/99；在 Q=7 時是著名的 22/7；Q≥106 時是 333/106，Q≥113 時是祖沖之的 355/113。</p>
+</section>
+
+<section class="card">
+<h2>3. Stern–Brocot 樹探索</h2>
+<p>從 0/1 與 1/0 出發，反覆取中間分數（a+c)/(b+d)，每個正有理數恰出現一次，
+且搜尋路徑的左右連續段長度正是連分數的項。</p>
+<div class="row">
+<label>搜尋目標<br><input id="sbX" value="1.41421356237" size="18"></label>
+<button id="sbGo">搜尋路徑</button>
+</div>
+<canvas id="sbCanvas" width="920" height="330"></canvas>
+<p class="note" id="sbInfo"></p>
+</section>
+
+<section class="card">
+<h2>4. 二次無理數的週期連分數</h2>
+<p>Lagrange 定理：連分數最終週期 ⟺ 二次無理數。√D 的展開純週期，且週期以 2a₀ 結尾（整數算法精確求得）。</p>
+<div class="row">
+<label>D（非完全平方數）<br><input id="sqrtD" type="number" value="13" min="2" max="100000"></label>
+<button id="sqrtGo">計算 √D</button>
+</div>
+<p class="big" id="sqrtResult"></p>
+<p class="note" id="sqrtNote"></p>
+</section>
+</main>
+<footer>免責聲明：本網站僅供教育用途；浮點展開的連分數項在顯示精度外不可靠，精確結論以 BigInt／整數算法為準。</footer>
+<script>
+"use strict";
+/* Exact CF of rational p/q via Euclid (BigInt). Returns BigInt terms. */
+function cfRational(p,q){
+  p=BigInt(p);q=BigInt(q);
+  if(q===0n)throw new Error("分母不可為 0");
+  if(q<0n){p=-p;q=-q;}
+  const terms=[];
+  while(q!==0n){
+    let a=p/q; /* BigInt division truncates toward 0; adjust to floor */
+    if(p%q!==0n&&((p<0n)!==(q<0n)))a-=1n;
+    terms.push(a);
+    const r=p-a*q; p=q; q=r;
+  }
+  return terms;
+}
+/* CF of a float (approximation; stops when remainder is tiny). */
+function cfFloat(x,maxTerms){
+  maxTerms=maxTerms||15;
+  const terms=[]; let v=x;
+  for(let i=0;i<maxTerms;i++){
+    const a=Math.floor(v); terms.push(a);
+    const f=v-a;
+    if(f<1e-12)break;
+    v=1/f;
+    if(!isFinite(v)||v>1e15)break;
+  }
+  return terms;
+}
+function eTerms(n){ /* e=[2;1,2,1,1,4,1,1,6,...] exact pattern */
+  const t=[2]; let k=2;
+  while(t.length<n){t.push(1,k,1);k+=2;}
+  return t.slice(0,n);
+}
+/* Convergents with BigInt exact arithmetic. terms: numbers or BigInts. */
+function convergents(terms){
+  const out=[]; let pm2=0n,pm1=1n,qm2=1n,qm1=0n;
+  for(const a0 of terms){
+    const a=BigInt(a0);
+    const p=a*pm1+pm2, q=a*qm1+qm2;
+    out.push({p:p,q:q,value:Number(p)/Number(q)});
+    pm2=pm1;pm1=p;qm2=qm1;qm1=q;
+  }
+  return out;
+}
+function cfValue(terms){const c=convergents(terms);return c.length?c[c.length-1].value:NaN;}
+/* Best rational approximation with denominator <= Q, via semiconvergents. */
+function bestApprox(x,Q){
+  if(!(Q>=1))throw new Error("Q 必須 ≥ 1");
+  const terms=cfFloat(x,40);
+  let best=null;
+  const consider=(p,q)=>{
+    if(q<1||q>Q)return;
+    const err=Math.abs(x-p/q);
+    if(!best||err<best.error-1e-15||(Math.abs(err-best.error)<=1e-15&&q<best.q))
+      best={p:p,q:q,value:p/q,error:err};
+  };
+  let pm2=0,pm1=1,qm2=1,qm1=0;
+  for(let k=0;k<terms.length;k++){
+    const a=terms[k];
+    for(let m=(k===0?a:1);m<=a;m++){
+      consider(m*pm1+pm2,m*qm1+qm2);
+      if(m*qm1+qm2>Q&&qm1>0)break;
+    }
+    const p=a*pm1+pm2,q=a*qm1+qm2;
+    pm2=pm1;pm1=p;qm2=qm1;qm1=q;
+    if(q>Q&&k>0)break;
+  }
+  consider(Math.round(x),1);
+  return best;
+}
+/* Periodic CF of sqrt(D), exact integer algorithm. */
+function sqrtCF(D){
+  D=Math.floor(D);
+  const a0=Math.floor(Math.sqrt(D));
+  if(a0*a0===D)return {a0:a0,period:[],exact:true};
+  const period=[]; let m=0,d=1,a=a0;
+  do{
+    m=d*a-m;
+    d=(D-m*m)/d;
+    a=Math.floor((a0+m)/d);
+    period.push(a);
+  }while(a!==2*a0);
+  return {a0:a0,period:period,exact:false};
+}
+/* Periodic CF of (P+sqrt(D))/Q, exact integers (standard algorithm). */
+function quadraticCF(P,D,Q){
+  const a0d=Math.floor(Math.sqrt(D));
+  if(a0d*a0d===D)throw new Error("D 不可為完全平方數");
+  let m=P,d=Q;
+  const seen=new Map(),terms=[];
+  for(let i=0;i<10000;i++){
+    const key=m+","+d;
+    if(seen.has(key))return {pre:terms.slice(0,seen.get(key)),period:terms.slice(seen.get(key))};
+    seen.set(key,terms.length);
+    const a=Math.floor((m+a0d)/d);
+    terms.push(a);
+    m=a*d-m;
+    d=(D-m*m)/d;
+  }
+  throw new Error("週期過長");
+}
+/* Stern-Brocot search for x>0: path of L/R moves and mediants visited. */
+function sternBrocot(x,maxSteps,tol){
+  maxSteps=maxSteps||200; tol=tol||1e-12;
+  let a=0,b=1,c=1,d=0; /* bounds a/b < x < c/d */
+  const path=[],mediants=[];
+  for(let i=0;i<maxSteps;i++){
+    const mp=a+c,mq=b+d, mv=mp/mq;
+    mediants.push({p:mp,q:mq,value:mv});
+    if(Math.abs(mv-x)<=tol){path.push("=");return {path:path,mediants:mediants,found:{p:mp,q:mq},left:{p:a,q:b},right:{p:c,q:d}};}
+    if(mv<x){path.push("R");a=mp;b=mq;}else{path.push("L");c=mp;d=mq;}
+  }
+  return {path:path,mediants:mediants,found:null,left:{p:a,q:b},right:{p:c,q:d}};
+}
+/* Stern-Brocot tree nodes to given depth (BFS mediants), with x position 0..1. */
+function sternBrocotTree(depth){
+  const nodes=[{p:1,q:1,depth:0,pos:0.5}];
+  let level=[{ap:0,aq:1,cp:1,cq:0,pos:0.5,span:0.5}];
+  /* root 1/1 is mediant of 0/1,1/0; children split interval */
+  let frontier=[{ap:0,aq:1,mp:1,mq:1,cp:1,cq:0,pos:0.5,span:0.5}];
+  for(let dep=1;dep<=depth;dep++){
+    const next=[];
+    for(const f of frontier){
+      const lp=f.ap+f.mp,lq=f.aq+f.mq,rp=f.mp+f.cp,rq=f.mq+f.cq;
+      nodes.push({p:lp,q:lq,depth:dep,pos:f.pos-f.span/2});
+      nodes.push({p:rp,q:rq,depth:dep,pos:f.pos+f.span/2});
+      next.push({ap:f.ap,aq:f.aq,mp:lp,mq:lq,cp:f.mp,cq:f.mq,pos:f.pos-f.span/2,span:f.span/2});
+      next.push({ap:f.mp,aq:f.mq,mp:rp,mq:rq,cp:f.cp,cq:f.cq,pos:f.pos+f.span/2,span:f.span/2});
+    }
+    frontier=next;
+  }
+  return nodes;
+}
+function parseInput(s){
+  s=String(s).trim();
+  let m=s.match(/^sqrt\((\d+)\)$/i);
+  if(m){const D=parseInt(m[1],10);return {x:Math.sqrt(D),label:"√"+D,sqrtD:D};}
+  m=s.match(/^(-?\d+)\s*\/\s*(-?\d+)$/);
+  if(m)return {x:Number(m[1])/Number(m[2]),label:s,rational:[BigInt(m[1]),BigInt(m[2])]};
+  const x=parseFloat(s);
+  if(!isFinite(x))throw new Error("無法解析輸入");
+  return {x:x,label:s};
+}
+const PRESETS={
+  pi:{x:Math.PI,label:"π",terms:()=>cfFloat(Math.PI,15)},
+  e:{x:Math.E,label:"e",terms:()=>eTerms(15)},
+  sqrt2:{x:Math.sqrt(2),label:"√2",terms:()=>cfFloat(Math.sqrt(2),15)},
+  phi:{x:(1+Math.sqrt(5))/2,label:"φ",terms:()=>cfFloat((1+Math.sqrt(5))/2,15)}
+};
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+let current={x:Math.PI,label:"π"};
+function showCF(x,label,terms,note){
+  current={x:x,label:label};
+  const t=terms.map(String);
+  $("cfDisplay").textContent=label+" ≈ ["+t[0]+"; "+t.slice(1).join(", ")+(terms.length>1?", …":"")+"]";
+  $("cfNote").textContent=note||"";
+  const conv=convergents(terms);
+  $("convTable").innerHTML=conv.map((c,i)=>"<tr><td>"+i+"</td><td>"+t[i]+"</td><td>"+
+    c.p.toString()+"/"+c.q.toString()+"</td><td>"+c.value.toPrecision(12)+"</td><td>"+
+    Math.abs(x-c.value).toExponential(2)+"</td></tr>").join("");
+  $("baX").value=x; $("sbX").value=x;
+}
+function expandCustom(){
+  try{
+    const inp=parseInput($("custom").value);
+    if(inp.rational){
+      const terms=cfRational(inp.rational[0],inp.rational[1]);
+      showCF(inp.x,inp.label,terms,"有理數：有限連分數，整數精確計算，共 "+terms.length+" 項，最後一項漸近分數即原數。");
+    }else if(inp.sqrtD){
+      const r=sqrtCF(inp.sqrtD);
+      const terms=[r.a0,...r.period,...r.period,...r.period].slice(0,15);
+      showCF(inp.x,inp.label,terms,r.exact?"完全平方數。":"週期 ["+r.period.join(", ")+"] 不斷重複（整數算法精確）。");
+    }else{
+      showCF(inp.x,inp.label,cfFloat(inp.x,15),"小數輸入以雙精度浮點展開；若原數是有理數，請改用 a/b 形式取得精確結果。");
+    }
+  }catch(e){$("cfDisplay").textContent="錯誤："+e.message;}
+}
+document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{
+  const p=PRESETS[b.dataset.preset];
+  showCF(p.x,p.label,p.terms(),b.dataset.preset==="e"?"e 的項由已知規律 [2;1,2,1,1,4,1,1,6,…] 精確生成。":"浮點展開前 15 項。");
+}));
+$("expand").addEventListener("click",expandCustom);
+function runBest(){
+  const x=parseFloat($("baX").value),Q=parseInt($("baQ").value,10);
+  $("baQv").textContent=Q;
+  if(!isFinite(x)){$("baResult").textContent="請輸入有效數字";return;}
+  const b=bestApprox(x,Q);
+  $("baResult").textContent="q ≤ "+Q+" 時最佳："+b.p+"/"+b.q+" = "+b.value.toPrecision(12)+"（誤差 "+b.error.toExponential(3)+"）";
+}
+$("baGo").addEventListener("click",runBest);
+$("baQ").addEventListener("input",runBest);
+function runSB(){
+  const x=parseFloat($("sbX").value);
+  const cv=$("sbCanvas"),ctx=cv.getContext&&cv.getContext("2d");
+  const nodes=sternBrocotTree(4);
+  if(ctx){
+    const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+    ctx.font="13px system-ui";ctx.textAlign="center";
+    for(const n of nodes){
+      const px=40+n.pos*(W-80), py=34+n.depth*68;
+      ctx.fillStyle="#3a2f52";ctx.beginPath();ctx.arc(px,py,17,0,7);ctx.fill();
+      ctx.fillStyle="#f0eaf8";ctx.fillText(n.p+"/"+n.q,px,py+4);
+    }
+    ctx.textAlign="left";
+  }
+  if(!(x>0)){$("sbInfo").textContent="Stern–Brocot 樹涵蓋正有理數，請輸入正數。";return;}
+  const r=sternBrocot(x,60,1e-10);
+  const runs=[];let cur=null,cnt=0;
+  for(const s of r.path){if(s===cur)cnt++;else{if(cur)runs.push(cur+"×"+cnt);cur=s;cnt=1;}}
+  if(cur)runs.push(cur+"×"+cnt);
+  $("sbInfo").textContent="搜尋 "+x+"：路徑 "+runs.join(" ")+"（R=往右、L=往左），共 "+r.mediants.length+
+    " 步；目前夾擠 "+r.left.p+"/"+r.left.q+" < x < "+(r.right.q===0?"∞":r.right.p+"/"+r.right.q)+
+    (r.found?"，命中 "+r.found.p+"/"+r.found.q:"")+"。路徑連續段長度與連分數項對應（差 1 的慣例差異）。";
+}
+$("sbGo").addEventListener("click",runSB);
+function runSqrt(){
+  const D=parseInt($("sqrtD").value,10);
+  if(!(D>=2)){$("sqrtResult").textContent="D 必須 ≥ 2";return;}
+  const r=sqrtCF(D);
+  if(r.exact){$("sqrtResult").textContent="√"+D+" = "+r.a0+"（完全平方數）";$("sqrtNote").textContent="";return;}
+  $("sqrtResult").textContent="√"+D+" = ["+r.a0+"; "+r.period.join(", ")+" 重複]";
+  const conv=convergents([r.a0,...r.period.slice(0,-1)]);
+  const last=conv[conv.length-1];
+  $("sqrtNote").textContent="週期長度 "+r.period.length+"，末項 = 2a₀ = "+(2*r.a0)+
+    "。週期結束前的漸近分數 "+last.p+"/"+last.q+" 滿足 p²−Dq² = "+
+    (last.p*last.p-BigInt(D)*last.q*last.q).toString()+"（Pell 方程的解，±1）。";
+}
+$("sqrtGo").addEventListener("click",runSqrt);
+showCF(Math.PI,"π",PRESETS.pi.terms(),"浮點展開前 15 項。注意 292 這個大項——它讓 355/113 異常精確。");
+runBest();runSB();runSqrt();
+window.__app={cfRational:cfRational,cfFloat:cfFloat,eTerms:eTerms,convergents:convergents,cfValue:cfValue,
+  bestApprox:bestApprox,sqrtCF:sqrtCF,quadraticCF:quadraticCF,sternBrocot:sternBrocot,
+  sternBrocotTree:sternBrocotTree,parseInput:parseInput,PRESETS:PRESETS,getCurrent:()=>current};
+</script>
+</body>
+</html>
+</atem:parameter>
+</atem:invoke>
+</atem:function_calls>
